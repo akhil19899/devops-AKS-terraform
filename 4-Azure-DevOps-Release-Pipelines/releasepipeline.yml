@@ -1,0 +1,42 @@
+# Build Docker image, push to ACR, and publish manifests as artifact
+
+trigger:
+- main
+
+resources:
+- repo: self
+
+variables:
+  dockerRegistryServiceConnection: '04c6fc8e-8837-4245-b1a3-1b37c657e73a'
+  imageRepository: 'nginix2deplyoartifact'
+  containerRegistry: 'aksdemo2acr.azurecr.io'
+  dockerfilePath: '**/Dockerfile'
+  tag: '$(Build.BuildId)'
+
+stages:
+- stage: Build
+  displayName: Build and Publish Artifacts
+  jobs:
+  - job: Build
+    displayName: Build and push Docker image
+    pool:
+      name: 'ubuntu-selhosted'  # Self-hosted agent
+    steps:
+    # Step 1: Build and push Docker image to ACR
+    - task: Docker@2
+      displayName: Build and push image to ACR
+      inputs:
+        command: buildAndPush
+        repository: $(imageRepository)
+        dockerfile: $(dockerfilePath)
+        containerRegistry: $(dockerRegistryServiceConnection)
+        tags: |
+          $(tag)
+
+    # Step 2: Publish Kubernetes manifests as a pipeline artifact
+    - task: PublishPipelineArtifact@1
+      displayName: Publish manifests artifact
+      inputs:
+        targetPath: 'manifests'     # Folder containing deployment.yml, service.yml
+        artifact: 'manifests'       # Name of the artifact for release pipeline
+        publishLocation: 'pipeline'
